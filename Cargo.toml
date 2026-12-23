@@ -5,16 +5,31 @@ edition = "2021"
 description = "Lite ELF calibration parameter editor with A2L, HEX, S19 and DCM export"
 license = "MIT"
 
+[lib]
+name = "elfgrinder"
+path = "src/lib.rs"
+crate-type = ["rlib", "cdylib"]
+
 [[bin]]
 name = "elfgrinder"
 path = "src/main.rs"
 
 [dependencies]
 anyhow = "1"
-eframe = "0.38"
 gimli = "0.34"
 object = { version = "0.41", default-features = false, features = ["read", "std", "compression"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+eframe = "0.38"
 rfd = "0.15"
 
 [profile.release]
 opt-level = 3
+
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"
+codegen-units = 1

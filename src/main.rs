@@ -3,16 +3,9 @@
 //! `elfgrinder [FILE.elf]` opens the GUI.
 //! `elfgrinder FILE.elf --export DIR [--dcm SET.dcm] [--a2l FILE.a2l]` exports without a GUI.
 
-mod a2l;
 mod app;
-mod dcm;
-mod dwarf;
-mod elf;
-mod hex;
-mod model;
-mod project;
-mod report;
-mod xcp;
+
+use elfgrinder::project;
 
 use std::path::PathBuf;
 

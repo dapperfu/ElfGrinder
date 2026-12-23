@@ -4,8 +4,8 @@ use std::path::PathBuf;
 
 use eframe::egui;
 
-use crate::model::Scalar;
-use crate::project::Project;
+use elfgrinder::model::Scalar;
+use elfgrinder::project::Project;
 
 #[derive(Default)]
 pub struct App {
