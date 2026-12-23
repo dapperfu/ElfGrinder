@@ -1,0 +1,20 @@
+[package]
+name = "ElfGrinder"
+version = "0.1.0"
+edition = "2021"
+description = "Lite ELF calibration parameter editor with A2L, HEX, S19 and DCM export"
+license = "MIT"
+
+[[bin]]
+name = "elfgrinder"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+eframe = "0.38"
+gimli = "0.34"
+object = { version = "0.41", default-features = false, features = ["read", "std", "compression"] }
+rfd = "0.15"
+
+[profile.release]
+opt-level = 3
