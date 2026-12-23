@@ -1,6 +1,0 @@
-jupyter
-notebook
-nbconvert
-
-git+https://github.com/eliben/pyelftools.git
-git+https://github.com/jed-frey/get_files.git
