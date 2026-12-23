@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ElfGrinder Web Editor: calibrate an ELF in the browser</title>
+  <meta name="description" content="Open an XCP-enabled ELF and its A2L, edit calibration parameters and download the respun ELF, HEX, S19, A2L and DCM. Runs entirely in your browser over WebAssembly.">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 24px 0; }
+    .drop { display: block; border: 1px dashed var(--line); border-radius: var(--radius); background: var(--bg-card); padding: 20px; cursor: pointer; }
+    .drop:hover, .drop.has { border-color: var(--accent); }
+    .drop strong { display: block; color: var(--text); margin-bottom: 4px; }
+    .drop small { color: var(--muted); font-family: var(--mono); word-break: break-all; }
+    .drop input { display: none; }
+    .status { font-family: var(--mono); font-size: 0.9rem; color: var(--muted); min-height: 1.4em; }
+    .status.err, .warn li { color: #e5625b; }
+    .warn { font-family: var(--mono); font-size: 0.82rem; padding-left: 1.2em; }
+    .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0; }
+    .bar input[type=search] { flex: 1; min-width: 200px; }
+    input.v, input[type=search] { font-family: var(--mono); font-size: 0.85rem; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; }
+    input.v.changed { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    input.v.bad { border-color: #e5625b; }
+    button.btn { font: inherit; cursor: pointer; }
+    button.btn:disabled { opacity: 0.4; cursor: default; }
+    .files a { display: inline-block; margin: 4px 10px 4px 0; font-family: var(--mono); font-size: 0.88rem; }
+    td.addr, td.ty { font-family: var(--mono); font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html">Elf<span>Grinder</span></a>
+    <nav>
+      <a href="index.html#features">Features</a>
+      <a href="index.html#workflow">Workflow</a>
+      <a href="editor.html">Web editor</a>
+      <a href="https://github.com/dapperfu/ElfGrinder">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="eyebrow">WebAssembly · nothing is uploaded</div>
+    <h2>Web editor</h2>
+    <p class="sub">
+      Select an ELF and, optionally, its A2L. The same Rust core as the desktop app runs here
+      as WebAssembly: it finds the XCP calibration parameters, lets you edit them, and builds
+      the patched ELF, Intel HEX, S19, A2L, DCM and change report. Files never leave this page.
+    </p>
+
+    <div class="pick">
+      <label class="drop" id="elfBox"><strong>1 · ELF file</strong><small id="elfName">required: .elf / .out / .axf / .abs</small>
+        <input type="file" id="elfFile" accept=".elf,.out,.axf,.abs,application/octet-stream"></label>
+      <label class="drop" id="a2lBox"><strong>2 · A2L file</strong><small id="a2lName">optional: adds A2L CHARACTERISTICs and IF_DATA</small>
+        <input type="file" id="a2lFile" accept=".a2l"></label>
+    </div>
+    <div class="status" id="status">Loading WebAssembly…</div>
+    <ul class="warn" id="warnings"></ul>
+
+    <div id="editor" class="hidden">
+      <div class="bar">
+        <input type="search" id="filter" placeholder="Filter parameters">
+        <label class="btn">Import DCM…<input type="file" id="dcmFile" accept=".dcm" class="hidden"></label>
+        <button class="btn" id="revert">Revert all</button>
+        <button class="btn primary" id="export">Export</button>
+      </div>
+      <div class="files" id="files"></div>
+      <table>
+        <thead><tr><th>Parameter</th><th>Address</th><th>Type</th><th>Value</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>ElfGrinder</span>
+    <a href="https://github.com/dapperfu/ElfGrinder">github.com/dapperfu/ElfGrinder</a>
+  </div>
+</footer>
+
+<script>
+/* Purpose: Drive docs/elfgrinder.wasm through its eg_* C ABI.
+   Reference: plans/20261223_182125_wasm-web-editor.md */
+"use strict";
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder(), dec = new TextDecoder();
+let wasm, project = null, urls = [];
+
+function status(msg, err) { $("status").textContent = msg; $("status").className = "status" + (err ? " err" : ""); }
+
+/* Copy byte arrays into wasm memory, call f with (ptr, len) pairs, free them. */
+function call(f, ...bufs) {
+  const ptrs = bufs.map(b => { const p = wasm.eg_alloc(b.length); new Uint8Array(wasm.memory.buffer, p, b.length).set(b); return [p, b.length]; });
+  try { return f(...ptrs.flat()); } finally { ptrs.forEach(([p, n]) => wasm.eg_free(p, n)); }
+}
+function out() { return new Uint8Array(wasm.memory.buffer, wasm.eg_out_ptr(), wasm.eg_out_len()).slice(); }
+function outText() { return dec.decode(out()); }
+function check(rc) { if (rc < 0) throw new Error(outText()); return rc; }
+
+const read = f => f ? f.arrayBuffer().then(b => new Uint8Array(b)) : Promise.resolve(new Uint8Array());
+
+async function open() {
+  const elf = $("elfFile").files[0], a2l = $("a2lFile").files[0];
+  $("elfName").textContent = elf ? elf.name : "required: .elf / .out / .axf / .abs";
+  $("a2lName").textContent = a2l ? a2l.name : "optional: adds A2L CHARACTERISTICs and IF_DATA";
+  $("elfBox").classList.toggle("has", !!elf); $("a2lBox").classList.toggle("has", !!a2l);
+  if (!elf || !wasm) return;
+  status("Parsing " + elf.name + "…");
+  try {
+    const [eb, ab] = await Promise.all([read(elf), read(a2l)]);
+    check(call(wasm.eg_open, enc.encode(elf.name), eb, enc.encode(a2l ? a2l.name : ""), ab));
+    show(JSON.parse(outText()));
+    status(`Loaded ${project.params.length} parameters and ${project.measurements} measurements from ${elf.name}${a2l ? " + " + a2l.name : ""}`);
+  } catch (e) { project = null; $("editor").classList.add("hidden"); status(e.message, true); }
+}
+
+function show(p) {
+  project = p;
+  $("warnings").innerHTML = "";
+  for (const w of p.warnings.concat(p.dcm_errors || [])) { const li = document.createElement("li"); li.textContent = w; $("warnings").append(li); }
+  const body = $("rows"); body.innerHTML = "";
+  p.params.forEach((prm, i) => {
+    const tr = document.createElement("tr"); tr.dataset.name = prm.name.toLowerCase();
+    const dims = prm.dims.length ? "[" + prm.dims.join("][") + "]" : "";
+    tr.innerHTML = `<td><code></code></td><td class="addr">0x${prm.address.toString(16).toUpperCase().padStart(8, "0")}</td><td class="ty">${prm.type}${dims}</td><td><input class="v"></td>`;
+    tr.querySelector("code").textContent = prm.name;
+    const inp = tr.querySelector("input");
+    inp.value = prm.values; inp.dataset.orig = prm.changed ? "" : prm.values;
+    inp.classList.toggle("changed", prm.changed);
+    inp.addEventListener("change", () => edit(i, inp));
+    body.append(tr);
+  });
+  $("editor").classList.remove("hidden");
+  filter(); clearFiles();
+}
+
+function edit(i, inp) {
+  const rc = call((p, n) => wasm.eg_set(i, p, n), enc.encode(inp.value));
+  if (rc < 0) { inp.classList.add("bad"); inp.title = outText(); status(outText(), true); return; }
+  inp.value = outText(); inp.classList.remove("bad"); inp.title = "";
+  inp.classList.toggle("changed", inp.value !== inp.dataset.orig);
+  status(`${project.params[i].name} = ${inp.value}`); clearFiles();
+}
+
+function filter() {
+  const q = $("filter").value.toLowerCase();
+  for (const tr of $("rows").children) tr.classList.toggle("hidden", !tr.dataset.name.includes(q));
+}
+
+function clearFiles() { urls.forEach(URL.revokeObjectURL); urls = []; $("files").innerHTML = ""; }
+
+function exportAll() {
+  try {
+    const n = check(wasm.eg_export()); clearFiles();
+    for (let i = 0; i < n; i++) {
+      check(wasm.eg_file_name(i)); const name = outText();
+      check(wasm.eg_file_data(i));
+      const url = URL.createObjectURL(new Blob([out()], { type: "application/octet-stream" })); urls.push(url);
+      const a = document.createElement("a"); a.href = url; a.download = name; a.textContent = "⬇ " + name; $("files").append(a);
+    }
+    status(`Built ${n} files: click each to download.`);
+  } catch (e) { status(e.message, true); }
+}
+
+async function importDcm() {
+  const f = $("dcmFile").files[0]; if (!f) return;
+  try {
+    check(call(wasm.eg_import_dcm, await read(f)));
+    const p = JSON.parse(outText()); show(p);
+    status(`${f.name}: applied ${p.dcm_applied} parameters` + (p.dcm_errors.length ? `, ${p.dcm_errors.length} problems` : ""));
+  } catch (e) { status(e.message, true); }
+  $("dcmFile").value = "";
+}
+
+$("elfFile").addEventListener("change", open);
+$("a2lFile").addEventListener("change", open);
+$("filter").addEventListener("input", filter);
+$("export").addEventListener("click", exportAll);
+$("dcmFile").addEventListener("change", importDcm);
+$("revert").addEventListener("click", () => { try { check(wasm.eg_revert()); show(JSON.parse(outText())); status("Reverted all parameters."); } catch (e) { status(e.message, true); } });
+
+WebAssembly.instantiateStreaming(fetch("elfgrinder.wasm"), {})
+  .then(r => { wasm = r.instance.exports; status("Ready: select an ELF."); open(); })
+  .catch(e => status("Could not load elfgrinder.wasm: " + e.message, true));
+</script>
+</body>
+</html>
