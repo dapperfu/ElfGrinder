@@ -9,6 +9,18 @@ XCP-exposed calibration parameter as raw values, and export:
 - `<name>_cal.dcm` (DCM 2.0 parameter set)
 - `CHANGES.md` (every changed value against the source ELF)
 
+Project page: <https://dapperfu.github.io/ElfGrinder/>
+
+## Screenshots
+
+Shown with [`DEVKIT-MPC5744P-Examples/examples/applications/LED_Blink_XCP_MPC5744P`](https://github.com/dapperfu/DEVKIT-MPC5744P-Examples/tree/main/examples/applications/LED_Blink_XCP_MPC5744P).
+
+| Loading screen | Parameters loaded | Editing |
+|---|---|---|
+| ![Loading screen](docs/screenshots/loading.png) | ![Parameter table](docs/screenshots/editor.png) | ![Edited values](docs/screenshots/edited.png) |
+
+Changed values are shown in amber; a value that does not fit the type (here `-5` for an unsigned `ULONG`) is shown in red.
+
 ## Parameter discovery
 
 1. `xcp_symbols` section records from `XCP_CAL(...)` / `XCP_MEAS(...)`.
