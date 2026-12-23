@@ -157,7 +157,7 @@ impl App {
                     ui.label(par.origin);
                     let cols = par.dims.last().copied().unwrap_or(1).clamp(1, 16);
                     let ty = par.ty;
-                    let mut edit = |ui: &mut egui::Ui, j: usize, texts: &mut Vec<Vec<String>>, values: &mut Vec<Vec<Scalar>>, orig: &[Vec<Scalar>]| {
+                    let edit = |ui: &mut egui::Ui, j: usize, texts: &mut Vec<Vec<String>>, values: &mut Vec<Vec<Scalar>>, orig: &[Vec<Scalar>]| {
                         let parsed = Scalar::parse(&texts[i][j], ty);
                         let color = match &parsed {
                             Err(_) => err_color,
@@ -217,11 +217,11 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         if self.project.is_none() {
-            egui::CentralPanel::default().show_inside(ui, |ui| self.loading_screen(ui));
+            egui::CentralPanel::default().show(ui, |ui| self.loading_screen(ui));
             return;
         }
-        egui::Panel::top("toolbar").show_inside(ui, |ui| self.toolbar(ui));
-        egui::Panel::bottom("status").show_inside(ui, |ui| self.status_bar(ui));
-        egui::CentralPanel::default().show_inside(ui, |ui| self.editor(ui));
+        egui::Panel::top("toolbar").show(ui, |ui| self.toolbar(ui));
+        egui::Panel::bottom("status").show(ui, |ui| self.status_bar(ui));
+        egui::CentralPanel::default().show(ui, |ui| self.editor(ui));
     }
 }
