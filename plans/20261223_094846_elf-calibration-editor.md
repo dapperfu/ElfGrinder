@@ -53,4 +53,4 @@ values. HEX/S19 are built from PT_LOAD segments at their physical (load) address
 - [x] DCM import/export
 - [x] Markdown change report
 - [x] egui loading screen and parameter editor
-- [ ] Verify against LED_Blink_XCP_MPC5744P and FreeRTOS_XCP_MPC5744P
+- [x] Verify against LED_Blink_XCP_MPC5744P and FreeRTOS_XCP_MPC5744P
