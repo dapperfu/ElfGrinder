@@ -26,7 +26,6 @@ pub struct Segment {
 pub struct Symbol {
     pub name: String,
     pub addr: u64,
-    pub size: u64,
 }
 
 pub struct ElfImage {
@@ -65,7 +64,7 @@ impl ElfImage {
             .symbols()
             .filter(|s| s.is_definition())
             .filter_map(|s| {
-                Some(Symbol { name: s.name().ok()?.to_string(), addr: s.address(), size: s.size() })
+                Some(Symbol { name: s.name().ok()?.to_string(), addr: s.address() })
             })
             .collect();
         let segments = program_headers(&bytes, endian, is_64)?;
