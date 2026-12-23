@@ -38,11 +38,6 @@ pub struct ElfImage {
 }
 
 impl ElfImage {
-    pub fn load(path: &std::path::Path) -> Result<Self> {
-        let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
-        Self::parse(bytes)
-    }
-
     pub fn parse(bytes: Vec<u8>) -> Result<Self> {
         let file = object::File::parse(&*bytes).context("not a readable ELF file")?;
         if file.format() != object::BinaryFormat::Elf {

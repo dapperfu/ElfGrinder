@@ -29,7 +29,23 @@ impl Project {
     /// Assumptions: A sibling A2L has the ELF's file stem and an .a2l extension.
     /// Reference: plans/20261223_094846_elf-calibration-editor.md
     pub fn open(path: &Path, a2l_path: Option<&Path>) -> Result<Self> {
-        let elf = ElfImage::load(path)?;
+        let a2l_path = a2l_path.map(Path::to_path_buf).or_else(|| {
+            let p = path.with_extension("a2l");
+            p.exists().then_some(p)
+        });
+        let a2l_text = match &a2l_path {
+            Some(p) => Some((p.clone(), std::fs::read_to_string(p).with_context(|| format!("reading {}", p.display()))?)),
+            None => None,
+        };
+        let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+        Self::from_bytes(path.to_path_buf(), bytes, a2l_text)
+    }
+
+    /// Purpose: Build a project from in-memory ELF bytes and optional A2L text.
+    /// Rationale: The browser build has no filesystem, so parsing is kept free of file I/O.
+    /// Reference: plans/20261223_182125_wasm-web-editor.md
+    pub fn from_bytes(path: PathBuf, bytes: Vec<u8>, a2l_src: Option<(PathBuf, String)>) -> Result<Self> {
+        let elf = ElfImage::parse(bytes)?;
         let mut warnings = Vec::new();
         let globals = match dwarf::globals(&elf.object()?) {
             Ok(g) => g,
@@ -39,17 +55,11 @@ impl Project {
             }
         };
         let by_addr: HashMap<u64, &Global> = globals.iter().map(|g| (g.address, g)).collect();
-        let a2l_path = a2l_path.map(Path::to_path_buf).or_else(|| {
-            let p = path.with_extension("a2l");
-            p.exists().then_some(p)
-        });
-        let a2l = match &a2l_path {
-            Some(p) => {
-                let text = std::fs::read_to_string(p).with_context(|| format!("reading {}", p.display()))?;
-                a2l::parse(&text).with_context(|| format!("parsing {}", p.display()))?
-            }
+        let a2l = match &a2l_src {
+            Some((p, text)) => a2l::parse(text).with_context(|| format!("parsing {}", p.display()))?,
             None => a2l::A2l::default(),
         };
+        let a2l_path = a2l_src.map(|(p, _)| p);
 
         let mut params = Vec::new();
         let mut measurements = Vec::new();
@@ -106,7 +116,7 @@ impl Project {
         params.sort_by(|a, b| a.name.cmp(&b.name));
         let original: Vec<Vec<Scalar>> = params.iter().map(|p| read_values(&elf, p)).collect();
         Ok(Self {
-            path: path.to_path_buf(),
+            path,
             a2l_path,
             values: original.clone(),
             original,
@@ -166,6 +176,19 @@ impl Project {
     /// Reference: plans/20261223_094846_elf-calibration-editor.md
     pub fn export(&self, dir: &Path) -> Result<Vec<PathBuf>> {
         std::fs::create_dir_all(dir)?;
+        let mut written = Vec::new();
+        for (f, data) in self.outputs()? {
+            let p = dir.join(f);
+            std::fs::write(&p, data).with_context(|| format!("writing {}", p.display()))?;
+            written.push(p);
+        }
+        Ok(written)
+    }
+
+    /// Purpose: Produce every export file (name, bytes) in memory, CHANGES.md last.
+    /// Rationale: Shared by the desktop export and the browser download links.
+    /// Reference: plans/20261223_182125_wasm-web-editor.md
+    pub fn outputs(&self) -> Result<Vec<(String, Vec<u8>)>> {
         let mut out = ElfImage::parse(self.elf.bytes.clone())?;
         for (p, vals) in self.params.iter().zip(&self.values) {
             let bytes: Vec<u8> = vals.iter().flat_map(|v| v.encode(p.ty, out.endian)).collect();
@@ -177,19 +200,13 @@ impl Project {
         let entry = out.object()?.entry();
         let mut objects = self.params.clone();
         objects.extend(self.measurements.iter().cloned());
-        let files: Vec<(String, Vec<u8>)> = vec![
+        let mut files: Vec<(String, Vec<u8>)> = vec![
             (format!("{name}.elf"), out.bytes.clone()),
             (format!("{name}.hex"), hex::intel_hex(&blocks).into_bytes()),
             (format!("{name}.s19"), hex::srec(&name, &blocks, entry).into_bytes()),
             (format!("{name}.a2l"), a2l::write(&name, &out, &objects, &self.if_data).into_bytes()),
             (format!("{name}.dcm"), self.dcm().into_bytes()),
         ];
-        let mut written = Vec::new();
-        for (f, data) in &files {
-            let p = dir.join(f);
-            std::fs::write(&p, data).with_context(|| format!("writing {}", p.display()))?;
-            written.push(p);
-        }
         let names: Vec<String> = files.iter().map(|f| f.0.clone()).collect();
         let rows: Vec<(&Parameter, &[Scalar], &[Scalar])> = self
             .params
@@ -198,10 +215,9 @@ impl Project {
             .zip(&self.values)
             .map(|((p, o), v)| (p, o.as_slice(), v.as_slice()))
             .collect();
-        let md = dir.join("CHANGES.md");
-        std::fs::write(&md, report::write(&self.path.display().to_string(), &names, &rows))?;
-        written.push(md);
-        Ok(written)
+        let md = report::write(&self.path.display().to_string(), &names, &rows);
+        files.push(("CHANGES.md".to_string(), md.into_bytes()));
+        Ok(files)
     }
 }
 
