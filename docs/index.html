@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ElfGrinder: lightweight XCP calibration editor</title>
+  <meta name="description" content="A very light way to edit XCP-enabled flash files, calibrate them, and respin ELF, HEX, S19 and A2L outputs.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">Elf<span>Grinder</span></a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#workflow">Workflow</a>
+      <a href="#screenshots">Screenshots</a>
+      <a href="#outputs">Outputs</a>
+      <a href="https://github.com/dapperfu/ElfGrinder">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Pure Rust · egui · XCP</div>
+    <h1>Calibrate the ELF.<br>Respin the flash.</h1>
+    <p class="lead">
+      ElfGrinder is a very light way to edit XCP-enabled flash files: open an ELF,
+      change its calibration parameters, and write a new ELF, HEX, S19 and A2L.
+      No relink, no toolchain, no license server.
+    </p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/dapperfu/ElfGrinder">View on GitHub</a>
+      <a class="btn" href="#workflow">How it works</a>
+    </div>
+    <div class="shot"><img src="screenshots/edited.png" alt="ElfGrinder editing calibration parameters of LED_Blink_XCP_MPC5744P" width="1100" height="720"></div>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <h2>Just the calibration loop</h2>
+    <p class="sub">The core parameter-set workflow of heavyweight calibration suites, in a single small binary.</p>
+    <div class="grid">
+      <div class="card"><span class="tag">discover</span><h3>Finds XCP parameters</h3><p>Reads the <code>xcp_symbols</code> records written by <code>XCP_CAL</code>/<code>XCP_MEAS</code>, plus any sibling A2L.</p></div>
+      <div class="card"><span class="tag">types</span><h3>Full DWARF typing</h3><p>Integers, floats, enums, pointers, arrays and structs. Byte order and word size come from the ELF header.</p></div>
+      <div class="card"><span class="tag">edit</span><h3>Raw values, no ceremony</h3><p>Edit in decimal or hex. Changed values are highlighted; values that do not fit the type are flagged.</p></div>
+      <div class="card"><span class="tag">respin</span><h3>Patch in place</h3><p>New values are written straight into the ELF's initialised sections. Addresses, symbols and code stay unchanged.</p></div>
+      <div class="card"><span class="tag">sets</span><h3>DCM parameter sets</h3><p>Import and export DCM 2.0 files to move calibrations between builds and tools.</p></div>
+      <div class="card"><span class="tag">review</span><h3>Change report</h3><p>Every export writes <code>CHANGES.md</code>: each changed element with address, type, old and new value.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="workflow">
+  <div class="wrap">
+    <h2>Workflow</h2>
+    <p class="sub">Four steps from firmware build to calibrated image.</p>
+    <ol class="flow">
+      <li><strong>Open the ELF</strong><span>Click <em>Open ELF…</em> on the loading screen. A matching <code>.a2l</code> next to it loads automatically.</span></li>
+      <li><strong>Edit parameters</strong><span>Filter, edit scalars inline, and expand arrays into grids. Or import a DCM set.</span></li>
+      <li><strong>Export</strong><span>Choose a folder. ElfGrinder writes the patched ELF and every derived artifact.</span></li>
+      <li><strong>Flash and measure</strong><span>Flash the HEX or S19 and connect your XCP master using the new A2L.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="screenshots">
+  <div class="wrap">
+    <h2>Screenshots</h2>
+    <p class="sub">
+      Shown with
+      <a href="https://github.com/dapperfu/DEVKIT-MPC5744P-Examples/tree/main/examples/applications/LED_Blink_XCP_MPC5744P"><code>DEVKIT-MPC5744P-Examples/examples/applications/LED_Blink_XCP_MPC5744P</code></a>,
+      a big-endian PowerPC VLE (MPC5744P) FreeRTOS build with XCP-exposed LED rates.
+    </p>
+    <div class="gallery">
+      <figure>
+        <div class="shot"><img src="screenshots/loading.png" alt="Loading screen with the Open ELF button" loading="lazy" width="1100" height="720"></div>
+        <figcaption>Loading screen: one button, one file dialog.</figcaption>
+      </figure>
+      <figure>
+        <div class="shot"><img src="screenshots/editor.png" alt="Parameter table after loading LED_Blink_XCP_MPC5744P.elf" loading="lazy" width="1100" height="720"></div>
+        <figcaption>Six XCP calibration parameters with addresses, types and source.</figcaption>
+      </figure>
+      <figure>
+        <div class="shot"><img src="screenshots/edited.png" alt="Edited values highlighted in amber and an invalid value in red" loading="lazy" width="1100" height="720"></div>
+        <figcaption>Edits in amber; <code>-5</code> is rejected for an unsigned <code>ULONG</code>.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="outputs">
+  <div class="wrap">
+    <h2>What a respin produces</h2>
+    <p class="sub">Every file is derived from one patched image, so they stay consistent with each other.</p>
+    <table>
+      <thead><tr><th>File</th><th>Contents</th></tr></thead>
+      <tbody>
+        <tr><td><code>&lt;name&gt;_cal.elf</code></td><td>Original ELF with calibration bytes patched in place</td></tr>
+        <tr><td><code>&lt;name&gt;_cal.hex</code></td><td>Intel HEX of all load segments at their flash (load) addresses</td></tr>
+        <tr><td><code>&lt;name&gt;_cal.s19</code></td><td>Motorola S3 records of the same image</td></tr>
+        <tr><td><code>&lt;name&gt;_cal.a2l</code></td><td>ASAP2 1.71: memory segments, XCP IF_DATA, characteristics, measurements</td></tr>
+        <tr><td><code>&lt;name&gt;_cal.dcm</code></td><td>DCM 2.0 parameter set of the current values</td></tr>
+        <tr><td><code>CHANGES.md</code></td><td>Markdown diff against the source ELF</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="start">
+  <div class="wrap">
+    <h2>Get started</h2>
+    <p class="sub">Requires a Rust toolchain. Runs on Linux and Windows.</p>
+<pre><span class="c"># build and open the GUI</span>
+git clone https://github.com/dapperfu/ElfGrinder.git
+cd ElfGrinder
+cargo run --release
+
+<span class="c"># headless respin with a parameter set</span>
+cargo run --release -- app.elf --export out/ --dcm set.dcm</pre>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>ElfGrinder · MIT licensed</span>
+    <a href="https://github.com/dapperfu/ElfGrinder">github.com/dapperfu/ElfGrinder</a>
+  </div>
+</footer>
+
+</body>
+</html>
