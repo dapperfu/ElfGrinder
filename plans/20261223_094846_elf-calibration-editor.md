@@ -43,7 +43,7 @@ values. HEX/S19 are built from PT_LOAD segments at their physical (load) address
 
 - [x] Save this plan to `plans/`
 - [x] Delete previous work (notebooks, Arduino, Blink, Makefile, submodules)
-- [ ] Cargo project skeleton
+- [x] Cargo project skeleton
 - [ ] ELF loading and patching
 - [ ] DWARF variable/type extraction
 - [ ] XCP symbol table reader
