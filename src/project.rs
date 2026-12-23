@@ -68,12 +68,28 @@ impl Project {
                 }
             }
         }
+        let by_name: HashMap<&str, &Global> = globals.iter().map(|g| (g.name.as_str(), g)).collect();
         for o in &a2l.objects {
-            if seen.insert(o.name.clone()) {
-                match o.kind {
-                    Kind::Characteristic => params.push(o.clone()),
-                    Kind::Measurement => measurements.push(o.clone()),
+            if !seen.insert(o.name.clone()) {
+                continue;
+            }
+            let mut o = o.clone();
+            /* An A2L can lag a rebuilt ELF, so a matching ELF symbol overrides the A2L address. */
+            if let Some(s) = elf.symbol(&o.name) {
+                if s.addr != o.address && s.addr != 0 {
+                    warnings.push(format!("{}: A2L address 0x{:08X} replaced by ELF symbol 0x{:08X}", o.name, o.address, s.addr));
+                    o.address = s.addr;
                 }
+            }
+            if let Some(g) = by_name.get(o.name.as_str()).filter(|g| g.address == o.address) {
+                if let [leaf] = g.ty.leaves().as_slice() {
+                    o.ty = leaf.ty;
+                    o.dims = leaf.dims.clone();
+                }
+            }
+            match o.kind {
+                Kind::Characteristic => params.push(o),
+                Kind::Measurement => measurements.push(o),
             }
         }
 
