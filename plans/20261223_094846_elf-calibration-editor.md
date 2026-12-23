@@ -46,7 +46,7 @@ values. HEX/S19 are built from PT_LOAD segments at their physical (load) address
 - [x] Cargo project skeleton
 - [x] ELF loading and patching
 - [x] DWARF variable/type extraction
-- [ ] XCP symbol table reader
+- [x] XCP symbol table reader
 - [ ] Parameter model and discovery merge (A2L + XCP + DWARF)
 - [ ] A2L reader/writer
 - [ ] Intel HEX / S19 writers
