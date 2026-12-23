@@ -199,14 +199,6 @@ impl Scalar {
             Ok(Self::U(mag))
         }
     }
-
-    pub fn as_f64(self) -> f64 {
-        match self {
-            Self::U(u) => u as f64,
-            Self::I(i) => i as f64,
-            Self::F(f) => f,
-        }
-    }
 }
 
 impl std::fmt::Display for Scalar {
