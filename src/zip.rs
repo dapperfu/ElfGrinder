@@ -36,7 +36,7 @@ pub fn write(files: &[(String, Vec<u8>)]) -> Vec<u8> {
 
         central.extend_from_slice(b"PK\x01\x02\x14\x00");
         common(&mut central);
-        central.extend_from_slice(&[0; 12]); // comment len, disk, internal attr, external attr
+        central.extend_from_slice(&[0; 10]); // comment len, disk, internal attr (2 each), external attr (4)
         central.extend_from_slice(&offset.to_le_bytes());
         central.extend_from_slice(name.as_bytes());
     }
@@ -60,8 +60,15 @@ mod tests {
 
     #[test]
     fn layout() {
-        let z = super::write(&[("a.txt".into(), b"hi".to_vec())]);
-        assert_eq!(&z[..4], b"PK\x03\x04");
-        assert_eq!(&z[z.len() - 22..z.len() - 18], b"PK\x05\x06");
+        let z = super::write(&[("a.txt".into(), b"hi".to_vec()), ("b".into(), b"x".to_vec())]);
+        let eocd = z.len() - 22;
+        assert_eq!(&z[eocd..eocd + 4], b"PK\x05\x06");
+        let at = |o: usize| u32::from_le_bytes(z[o..o + 4].try_into().unwrap()) as usize;
+        let cd = at(eocd + 16);
+        assert_eq!(&z[cd..cd + 4], b"PK\x01\x02");
+        let second = cd + 46 + 5; // fixed header + "a.txt"
+        assert_eq!(&z[second..second + 4], b"PK\x01\x02");
+        assert_eq!(&z[at(second + 42)..at(second + 42) + 4], b"PK\x03\x04");
+        assert_eq!(second + 46 + 1, eocd);
     }
 }
