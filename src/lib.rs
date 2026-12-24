@@ -9,6 +9,7 @@ pub mod model;
 pub mod project;
 pub mod report;
 pub mod xcp;
+pub mod zip;
 
 #[cfg(target_arch = "wasm32")]
 mod web;
