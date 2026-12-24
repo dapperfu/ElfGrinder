@@ -18,7 +18,6 @@ use crate::project::Project;
 #[derive(Default)]
 struct State {
     project: Option<Project>,
-    files: Vec<(String, Vec<u8>)>,
     out: Vec<u8>,
 }
 
@@ -121,7 +120,6 @@ pub extern "C" fn eg_out_len() -> usize {
 pub extern "C" fn eg_open(name: *const u8, name_len: usize, elf: *const u8, elf_len: usize, a2l_name: *const u8, a2l_name_len: usize, a2l: *const u8, a2l_len: usize) -> i32 {
     STATE.with(|s| {
         let s = &mut *s.borrow_mut();
-        s.files.clear();
         let a2l_src = (a2l_len > 0).then(|| (PathBuf::from(text(a2l_name, a2l_name_len)), text(a2l, a2l_len)));
         let r = Project::from_bytes(PathBuf::from(text(name, name_len)), input(elf, elf_len).to_vec(), a2l_src).map(|p| {
             let j = project_json(&p).into_bytes();
@@ -187,45 +185,8 @@ pub extern "C" fn eg_import_dcm(ptr: *const u8, len: usize) -> i32 {
     })
 }
 
-/// Build every output file. Returns the file count; fetch each with `eg_file_name` and `eg_file_data`.
+/// Build every output file and bundle them. The result is the ZIP archive bytes.
 #[no_mangle]
 pub extern "C" fn eg_export() -> i32 {
-    STATE.with(|s| {
-        let s = &mut *s.borrow_mut();
-        let r = match &s.project {
-            Some(p) => p.outputs(),
-            None => Err(anyhow::anyhow!("no ELF is open")),
-        };
-        match r {
-            Ok(f) => {
-                let n = f.len() as i32;
-                s.files = f;
-                s.out.clear();
-                n
-            }
-            Err(e) => finish(s, Err(e), 0),
-        }
-    })
-}
-
-fn file_part(i: usize, data: bool) -> i32 {
-    STATE.with(|s| {
-        let s = &mut *s.borrow_mut();
-        let r = s
-            .files
-            .get(i)
-            .map(|(n, d)| if data { d.clone() } else { n.clone().into_bytes() })
-            .ok_or_else(|| anyhow::anyhow!("no output file {i}"));
-        finish(s, r, 0)
-    })
-}
-
-#[no_mangle]
-pub extern "C" fn eg_file_name(i: usize) -> i32 {
-    file_part(i, false)
-}
-
-#[no_mangle]
-pub extern "C" fn eg_file_data(i: usize) -> i32 {
-    file_part(i, true)
+    with_project(|p| Ok(crate::zip::write(&p.outputs()?)))
 }

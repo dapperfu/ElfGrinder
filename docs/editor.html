@@ -49,7 +49,7 @@
     <p class="sub">
       Select an ELF and, optionally, its A2L. The same Rust core as the desktop app runs here
       as WebAssembly: it finds the XCP calibration parameters, lets you edit them, and builds
-      the patched ELF, Intel HEX, S19, A2L, DCM and change report. Files never leave this page.
+      the patched ELF, Intel HEX, S19, A2L, DCM and change report as one .zip. Files never leave this page.
     </p>
 
     <div class="pick">
@@ -157,14 +157,12 @@ function clearFiles() { urls.forEach(URL.revokeObjectURL); urls = []; $("files")
 
 function exportAll() {
   try {
-    const n = check(wasm.eg_export()); clearFiles();
-    for (let i = 0; i < n; i++) {
-      check(wasm.eg_file_name(i)); const name = outText();
-      check(wasm.eg_file_data(i));
-      const url = URL.createObjectURL(new Blob([out()], { type: "application/octet-stream" })); urls.push(url);
-      const a = document.createElement("a"); a.href = url; a.download = name; a.textContent = "⬇ " + name; $("files").append(a);
-    }
-    status(`Built ${n} files: click each to download.`);
+    check(wasm.eg_export()); clearFiles();
+    const name = $("elfFile").files[0].name.replace(/\.[^.]*$/, "") + "_cal.zip";
+    const url = URL.createObjectURL(new Blob([out()], { type: "application/zip" })); urls.push(url);
+    const a = document.createElement("a"); a.href = url; a.download = name; a.textContent = "⬇ " + name; $("files").append(a);
+    a.click();
+    status(`Built ${name}: patched ELF, HEX, S19, A2L, DCM and CHANGES.md.`);
   } catch (e) { status(e.message, true); }
 }
 
