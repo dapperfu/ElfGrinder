@@ -47,3 +47,11 @@ Headless export, optionally applying a DCM parameter set:
 ```bash
 cargo run --release -- app.elf --export out/ --dcm set.dcm
 ```
+
+## Logos
+
+<a href="docs/logos/ELF%20Document%20Grinder%20Logo-1.png"><img src="docs/logos/ELF%20Document%20Grinder%20Logo-1.png" alt="ELF Document Grinder Logo" width="220"></a>
+<a href="docs/logos/ELF%20Binary%20Gear%20Icon-2.png"><img src="docs/logos/ELF%20Binary%20Gear%20Icon-2.png" alt="ELF Binary Gear Icon" width="220"></a>
+<a href="docs/logos/Elf%20Developer%20Mascot%20Logo-3.png"><img src="docs/logos/Elf%20Developer%20Mascot%20Logo-3.png" alt="Elf Developer Mascot Logo" width="220"></a>
+<a href="docs/logos/ELF%20Document%20Grinder%20Logo-4.png"><img src="docs/logos/ELF%20Document%20Grinder%20Logo-4.png" alt="ELF Document Grinder Logo" width="220"></a>
+<a href="docs/logos/Binary%20Grinder%20ELF%20Logo-5.png"><img src="docs/logos/Binary%20Grinder%20ELF%20Logo-5.png" alt="Binary Grinder ELF Logo" width="220"></a>
