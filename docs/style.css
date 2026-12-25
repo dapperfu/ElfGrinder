@@ -193,6 +193,22 @@ pre {
 }
 pre .c { color: var(--muted); }
 
+.logos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 18px;
+  align-items: center;
+}
+.logos a {
+  display: block;
+  background: #000;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.logos a:hover { border-color: var(--muted); text-decoration: none; }
+.logos img { display: block; width: 100%; height: auto; }
+
 footer { padding: 36px 0 56px; color: var(--muted); font-size: 0.9em; }
 footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 
